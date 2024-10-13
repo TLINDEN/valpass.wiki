@@ -1,0 +1,575 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>example: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/tlinden/valpass/example/test.go (0.0%)</option>
+				
+				<option value="file1">github.com/tlinden/valpass/levenshtein.go (0.0%)</option>
+				
+				<option value="file2">github.com/tlinden/valpass/lib.go (95.2%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package main
+
+import (
+        "bufio"
+        "fmt"
+        "log"
+        "os"
+
+        "github.com/tlinden/valpass"
+)
+
+const template string = `
+Metric                   Random         Threshhold  Result
+------------------------------------------------------------------
+Compression rate         0%%             min %d%%     %d%%
+Character distribution   100%%           min %0.2f%%  %0.2f%%
+Character entropy        8.0 bits/char  min %0.2f    %0.2f bits/char
+Character redundancy     0.0%%           max %0.2f%%  %0.2f%%
+Dictionary match         false          false       %t
+------------------------------------------------------------------
+Validation response                                 %t
+`
+
+func main() <span class="cov0" title="0">{
+        opts := valpass.Options{
+                Compress:         valpass.MIN_COMPRESS,
+                CharDistribution: valpass.MIN_DIST,
+                Entropy:          valpass.MIN_ENTROPY,
+                Dictionary:       &amp;valpass.Dictionary{Words: ReadDict("t/american-english")},
+        }
+
+        res, err := valpass.Validate(os.Args[1], opts)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+        }</span>
+
+        <span class="cov0" title="0">fmt.Printf(
+                template,
+                opts.Compress,
+                res.Compress,
+                opts.CharDistribution,
+                res.CharDistribution,
+                opts.Entropy,
+                res.Entropy,
+                100-opts.CharDistribution,
+                100-res.CharDistribution,
+                res.DictionaryMatch,
+                res.Ok,
+        )
+
+        if !res.Ok </span><span class="cov0" title="0">{
+                os.Exit(1)
+        }</span>
+}
+
+func ReadDict(path string) []string <span class="cov0" title="0">{
+        file, err := os.Open(path)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">defer file.Close()
+
+        var lines []string
+        scanner := bufio.NewScanner(file)
+
+        for scanner.Scan() </span><span class="cov0" title="0">{
+                lines = append(lines, scanner.Text())
+        }</span>
+
+        <span class="cov0" title="0">return lines</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package valpass
+
+// via https://github.com/adrg/strutil, MIT licensed
+// Copyright (c) 2019-2023 Adrian-George Bostan.
+
+import (
+        "strings"
+)
+
+// Levenshtein represents the Levenshtein metric for measuring the similarity
+// between sequences.
+//
+//        For more information see https://en.wikipedia.org/wiki/Levenshtein_distance.
+type Levenshtein struct {
+        // CaseSensitive specifies if the string comparison is case sensitive.
+        CaseSensitive bool
+
+        // InsertCost represents the Levenshtein cost of a character insertion.
+        InsertCost int
+
+        // InsertCost represents the Levenshtein cost of a character deletion.
+        DeleteCost int
+
+        // InsertCost represents the Levenshtein cost of a character substitution.
+        ReplaceCost int
+}
+
+// NewLevenshtein returns a new Levenshtein string metric.
+//
+// Default options:
+//
+//        CaseSensitive: true
+//        InsertCost: 1
+//        DeleteCost: 1
+//        ReplaceCost: 1
+func NewLevenshtein() *Levenshtein <span class="cov0" title="0">{
+        return &amp;Levenshtein{
+                CaseSensitive: true,
+                InsertCost:    1,
+                DeleteCost:    1,
+                ReplaceCost:   1,
+        }
+}</span>
+
+// Compare returns the Levenshtein similarity of a and b. The returned
+// similarity is a number between 0 and 1. Larger similarity numbers indicate
+// closer matches.
+func (m *Levenshtein) Compare(a, b string) float64 <span class="cov0" title="0">{
+        distance, maxLen := m.distance(a, b)
+        return 1 - float64(distance)/float64(maxLen)
+}</span>
+
+// Distance returns the Levenshtein distance between a and b. Lower distances
+// indicate closer matches. A distance of 0 means the strings are identical.
+func (m *Levenshtein) Distance(a, b string) int <span class="cov0" title="0">{
+        distance, _ := m.distance(a, b)
+        return distance
+}</span>
+
+// Min returns the value of the smallest argument,
+// or 0 if no arguments are provided.
+func Min(args ...int) int <span class="cov0" title="0">{
+        if len(args) == 0 </span><span class="cov0" title="0">{
+                return 0
+        }</span>
+        <span class="cov0" title="0">if len(args) == 1 </span><span class="cov0" title="0">{
+                return args[0]
+        }</span>
+
+        <span class="cov0" title="0">min := args[0]
+        for _, arg := range args[1:] </span><span class="cov0" title="0">{
+                if min &gt; arg </span><span class="cov0" title="0">{
+                        min = arg
+                }</span>
+        }
+
+        <span class="cov0" title="0">return min</span>
+}
+
+// Max returns the value of the largest argument,
+// or 0 if no arguments are provided.
+func Max(args ...int) int <span class="cov0" title="0">{
+        if len(args) == 0 </span><span class="cov0" title="0">{
+                return 0
+        }</span>
+        <span class="cov0" title="0">if len(args) == 1 </span><span class="cov0" title="0">{
+                return args[0]
+        }</span>
+
+        <span class="cov0" title="0">max := args[0]
+        for _, arg := range args[1:] </span><span class="cov0" title="0">{
+                if max &lt; arg </span><span class="cov0" title="0">{
+                        max = arg
+                }</span>
+        }
+
+        <span class="cov0" title="0">return max</span>
+}
+
+func (m *Levenshtein) distance(a, b string) (int, int) <span class="cov0" title="0">{
+        // Lower terms if case insensitive comparison is specified.
+        if !m.CaseSensitive </span><span class="cov0" title="0">{
+                a = strings.ToLower(a)
+                b = strings.ToLower(b)
+        }</span>
+        <span class="cov0" title="0">runesA, runesB := []rune(a), []rune(b)
+
+        // Check if both terms are empty.
+        lenA, lenB := len(runesA), len(runesB)
+        if lenA == 0 &amp;&amp; lenB == 0 </span><span class="cov0" title="0">{
+                return 0, 0
+        }</span>
+
+        // Check if one of the terms is empty.
+        <span class="cov0" title="0">maxLen := Max(lenA, lenB)
+        if lenA == 0 </span><span class="cov0" title="0">{
+                return m.InsertCost * lenB, maxLen
+        }</span>
+        <span class="cov0" title="0">if lenB == 0 </span><span class="cov0" title="0">{
+                return m.DeleteCost * lenA, maxLen
+        }</span>
+
+        // Initialize cost slice.
+        <span class="cov0" title="0">prevCol := make([]int, lenB+1)
+        for i := 0; i &lt;= lenB; i++ </span><span class="cov0" title="0">{
+                prevCol[i] = i
+        }</span>
+
+        // Calculate distance.
+        <span class="cov0" title="0">col := make([]int, lenB+1)
+        for i := 0; i &lt; lenA; i++ </span><span class="cov0" title="0">{
+                col[0] = i + 1
+                for j := 0; j &lt; lenB; j++ </span><span class="cov0" title="0">{
+                        delCost := prevCol[j+1] + m.DeleteCost
+                        insCost := col[j] + m.InsertCost
+
+                        subCost := prevCol[j]
+                        if runesA[i] != runesB[j] </span><span class="cov0" title="0">{
+                                subCost += m.ReplaceCost
+                        }</span>
+
+                        <span class="cov0" title="0">col[j+1] = Min(delCost, insCost, subCost)</span>
+                }
+
+                <span class="cov0" title="0">col, prevCol = prevCol, col</span>
+        }
+
+        <span class="cov0" title="0">return prevCol[lenB], maxLen</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">// Package valpass can be used to validate password quality using different metrics.
+package valpass
+
+import (
+        "bytes"
+        "compress/flate"
+        "fmt"
+        "math"
+        "strings"
+)
+
+// Dictionary is a container struct to store and submit a dictionary of words.
+type Dictionary struct {
+        Words    []string // Contains the actual dictionary.
+        Submatch bool     // Set to true to enable submatches, e.g. 'foo' would match 'foobar', default is false.
+        Fuzzy    bool     // Set to true to enable more lax dictionary checks, default is false.
+}
+
+// Options struct can be used  to configure the validator, turn on/off
+// certain validator functions and tune  the thresholds when to flag a
+// password as valid.
+//
+// Set option to zero or false to disable the feature.
+type Options struct {
+        Compress         int         // minimum compression rate in percent, default 10%
+        CharDistribution float64     // minimum character distribution in percent, default 10%
+        Entropy          float64     // minimum entropy value in bits/char, default 3 bits/s
+        Dictionary       *Dictionary // lookup given dictionary, the caller has to provide it
+}
+
+const (
+        MIN_COMPRESS int     = 10
+        MIN_DIST     float64 = 10.0
+        MIN_ENTROPY  float64 = 3.0
+        MIN_DICT_LEN int     = 5000
+        MAX_CHARS    int     = 95 // maximum printable US ASCII chars
+
+        //  we start  our ascii  arrays  at char(32),  so to  have max  95
+        // elements in the slice, we subtract 32 from each ascii code
+        ascii_base byte = 32
+)
+
+// Result stores the results of all validations.
+type Result struct {
+        Ok               bool    // overall result
+        DictionaryMatch  bool    // true if the password matched a dictionary entry
+        Compress         int     // actual compression rate in percent
+        CharDistribution float64 // actual character distribution in percent
+        Entropy          float64 // actual entropy value in bits/chars
+}
+
+// Validate  validates a given password.  You can  tune its  behavior
+// using the Options struct. However,  options are optional, there are
+// sensible defaults builtins.
+//
+// The returned Result struct returns the password quality.
+func Validate(passphrase string, opts ...Options) (Result, error) <span class="cov8" title="1">{
+        result := Result{Ok: true}
+
+        // defaults, see above
+        options := Options{
+                Compress:         MIN_COMPRESS,
+                CharDistribution: MIN_DIST,
+                Entropy:          MIN_ENTROPY,
+                Dictionary:       nil,
+        }
+
+        if len(opts) == 1 </span><span class="cov8" title="1">{
+                options = opts[0]
+        }</span>
+
+        // execute the actual validation checks
+
+        <span class="cov8" title="1">if options.Entropy &gt; 0 </span><span class="cov8" title="1">{
+                var entropy float64
+                var err error
+
+                entropy, err = getEntropy(passphrase)
+                if err != nil </span><span class="cov8" title="1">{
+                        return result, err
+                }</span>
+
+                <span class="cov8" title="1">if entropy &lt;= options.Entropy </span><span class="cov8" title="1">{
+                        result.Ok = false
+                }</span>
+
+                <span class="cov8" title="1">result.Entropy = entropy</span>
+        }
+
+        <span class="cov8" title="1">if options.Compress &gt; 0 </span><span class="cov8" title="1">{
+                compression, err := getCompression([]byte(passphrase))
+                if err != nil </span><span class="cov0" title="0">{
+                        return result, err
+                }</span>
+
+                <span class="cov8" title="1">if compression &gt;= options.Compress </span><span class="cov8" title="1">{
+                        result.Ok = false
+                }</span>
+
+                <span class="cov8" title="1">result.Compress = compression</span>
+        }
+
+        <span class="cov8" title="1">if options.CharDistribution &gt; 0 </span><span class="cov8" title="1">{
+                var dist = getDistribution(passphrase)
+
+                if dist &lt;= options.CharDistribution </span><span class="cov8" title="1">{
+                        result.Ok = false
+                }</span>
+
+                <span class="cov8" title="1">result.CharDistribution = dist</span>
+        }
+
+        <span class="cov8" title="1">if options.Dictionary != nil </span><span class="cov8" title="1">{
+                match, err := getDictMatch(passphrase, options.Dictionary)
+                if err != nil </span><span class="cov8" title="1">{
+                        return result, err
+                }</span>
+
+                <span class="cov8" title="1">if match </span><span class="cov8" title="1">{
+                        result.Ok = false
+                        result.DictionaryMatch = true
+                }</span>
+        }
+
+        <span class="cov8" title="1">return result, nil</span>
+}
+
+/*
+ * we  compress with  Flate level  9 (max)  and see  if the  result is
+ * smaller than the password, in which case it could be compressed and
+ * contains repeating characters;  OR it is larger  than the password,
+ * in which case it could NOT be compressed, which is what we want.
+ */
+func getCompression(passphrase []byte) (int, error) <span class="cov8" title="1">{
+        var b bytes.Buffer
+        flater, _ := flate.NewWriter(&amp;b, 9)
+
+        if _, err := flater.Write(passphrase); err != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("failed to write to flate writer: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := flater.Flush(); err != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("failed to flush flate writer: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := flater.Close(); err != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("failed to close flate writer: %w", err)
+        }</span>
+
+        // use floats to avoid division by zero panic
+        <span class="cov8" title="1">length := float32(len(passphrase))
+        compressed := float32(len(b.Bytes()))
+
+        if compressed &gt;= length </span><span class="cov8" title="1">{
+                return 0, nil
+        }</span>
+
+        <span class="cov8" title="1">percent := 100 - (compressed / (length / 100))
+
+        return int(percent), nil</span>
+}
+
+/*
+Return the entropy as bits/char, where  char is a printable char in
+US-ASCII space. Returns error if a char is non-printable.
+*/
+func getEntropy(passphrase string) (float64, error) <span class="cov8" title="1">{
+        var entropy float64
+        length := len(passphrase)
+
+        wherechar := make([]int, MAX_CHARS)
+        hist := make([]int, length)
+        var histlen int
+
+        for i := 0; i &lt; MAX_CHARS; i++ </span><span class="cov8" title="1">{
+                wherechar[i] = -1
+        }</span>
+
+        <span class="cov8" title="1">for _, char := range []byte(passphrase) </span><span class="cov8" title="1">{
+                if char &lt; ascii_base || char &gt; 126 </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("non-printable ASCII character encountered: %c", char)
+                }</span>
+                <span class="cov8" title="1">if wherechar[char-ascii_base] == -1 </span><span class="cov8" title="1">{
+                        wherechar[char-ascii_base] = histlen
+                        histlen++
+                }</span>
+
+                <span class="cov8" title="1">hist[wherechar[char-ascii_base]]++</span>
+        }
+
+        <span class="cov8" title="1">for i := 0; i &lt; histlen; i++ </span><span class="cov8" title="1">{
+                diff := float64(hist[i]) / float64(length)
+                entropy -= diff * math.Log2(diff)
+        }</span>
+
+        <span class="cov8" title="1">return entropy, nil</span>
+}
+
+/*
+ * Return character distribution in US-ASCII space
+ */
+func getDistribution(passphrase string) float64 <span class="cov8" title="1">{
+        hash := make([]int, MAX_CHARS)
+        var chars float64
+
+        for _, char := range []byte(passphrase) </span><span class="cov8" title="1">{
+                hash[char-ascii_base]++
+        }</span>
+
+        <span class="cov8" title="1">for i := 0; i &lt; MAX_CHARS; i++ </span><span class="cov8" title="1">{
+                if hash[i] &gt; 0 </span><span class="cov8" title="1">{
+                        chars++
+                }</span>
+        }
+        <span class="cov8" title="1">return chars / (float64(MAX_CHARS) / 100)</span>
+}
+
+/*
+ * Return true if password can be  found in given dictionary. This has
+ * to be supplied by the user, we do NOT ship with a dictionary!
+ */
+func getDictMatch(passphrase string, dict *Dictionary) (bool, error) <span class="cov8" title="1">{
+        if len(dict.Words) &lt; MIN_DICT_LEN </span><span class="cov8" title="1">{
+                return false, fmt.Errorf("provided dictionary is too small")
+        }</span>
+
+        <span class="cov8" title="1">lcpass := strings.ToLower(passphrase)
+
+        if dict.Submatch </span><span class="cov8" title="1">{
+                for _, word := range dict.Words </span><span class="cov8" title="1">{
+                        if strings.Contains(strings.ToLower(word), lcpass) </span><span class="cov8" title="1">{
+                                return true, nil
+                        }</span>
+                }
+        } else<span class="cov8" title="1"> {
+                for _, word := range dict.Words </span><span class="cov8" title="1">{
+                        if lcpass == strings.ToLower(word) </span><span class="cov8" title="1">{
+                                return true, nil
+                        }</span>
+                }
+        }
+
+        <span class="cov8" title="1">return false, nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
